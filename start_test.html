@@ -7,13 +7,21 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/slim-select/2.8.1/slimselect.min.css" />
     <style>
         body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; background:#f4f6f9; margin:0; padding:40px 20px; display:flex; justify-content:center }
-        .card { max-width:720px; width:100%; background:#fff; padding:28px; border-radius:8px; box-shadow:0 4px 10px rgba(0,0,0,0.06) }
+        .card { max-width:900px; width:100%; background:#fff; padding:28px; border-radius:8px; box-shadow:0 4px 10px rgba(0,0,0,0.06) }
         h2{margin-top:0}
         .row{display:flex; gap:12px; align-items:center}
         .controls{margin:16px 0}
         .btn{padding:10px 16px; background:#3498db;color:#fff;border:none;border-radius:6px;cursor:pointer}
         .btn:disabled{background:#cbd5e1}
         .note{font-size:14px;color:#586069}
+        .hidden{display:none}
+        .selector-area{border:1px dashed #e2e8f0; padding:12px; border-radius:6px}
+        .score-board{margin-top:10px; font-size:14px; display:flex; justify-content:space-between}
+        .question-box{font-size:22px; font-weight:bold; margin:16px 0; display:flex; justify-content:space-between; align-items:center}
+        .star-btn{background:none;border:none;font-size:28px;cursor:pointer;color:#cbd5e1}
+        .star-btn.active{color:#f59e0b}
+        .input-group{display:flex; gap:10px}
+        .input-group input{flex:1;padding:10px;font-size:16px}
     </style>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/slim-select/2.8.1/slimselect.min.js"></script>
@@ -21,23 +29,48 @@
 <body>
     <div class="card">
         <h2>開始測驗（多分類可複選）</h2>
-        <p class="note">請選擇一個或多個單字分類，並可選擇僅測驗您標記（★）的單字。</p>
+        <p class="note">請選擇一個或多個單字分類，並可選擇僅測驗您標記（★）的單字。選好後按「開始測驗」。測驗會在本頁進行。</p>
 
-        <div class="controls">
-            <label for="category-select"><strong>選擇分類（可複選）：</strong></label>
-            <select id="category-select" multiple style="min-height:120px; width:100%"></select>
+        <div id="select-area" class="selector-area">
+            <div class="controls">
+                <label for="category-select"><strong>選擇分類（可複選）：</strong></label>
+                <select id="category-select" multiple style="min-height:120px; width:100%"></select>
+            </div>
+
+            <div class="controls row">
+                <label style="display:flex; align-items:center; gap:8px">
+                    <input type="checkbox" id="only-marked" /> 只測驗標記單字（⭐）
+                </label>
+                <div style="flex:1"></div>
+                <button id="start-btn" class="btn">開始測驗</button>
+            </div>
+
+            <div id="status" class="note" style="margin-top:12px"></div>
         </div>
 
-        <div class="controls row">
-            <label style="display:flex; align-items:center; gap:8px">
-                <input type="checkbox" id="only-marked" /> 只測驗標記單字（⭐）
-            </label>
-            <div style="flex:1"></div>
-            <button id="start-btn" class="btn">開始測驗</button>
+        <div id="quiz-area" class="hidden">
+            <div class="score-board">
+                <div id="progress">進度：0 / 0</div>
+                <div id="score">即時正確率：0%</div>
+            </div>
+
+            <div class="question-box">
+                <div id="question">載入中...</div>
+                <button id="star-btn" class="star-btn">★</button>
+            </div>
+
+            <div style="margin-bottom:12px">
+                <button id="audio-btn" class="btn">🔊 發音提示</button>
+            </div>
+
+            <div class="input-group">
+                <input id="answer-input" type="text" placeholder="請輸入英文單字..." autocomplete="off">
+                <button id="submit-btn" class="btn">提交</button>
+            </div>
+
+            <div id="result-message" style="margin-top:12px; font-weight:bold; min-height:24px"></div>
+            <div id="summary-area" style="margin-top:16px"></div>
         </div>
-
-        <div id="status" class="note" style="margin-top:12px"></div>
-
     </div>
 
 <script>
@@ -47,13 +80,22 @@ let supabaseClient = null;
 let currentUser = null;
 let slim = null;
 
+// Quiz state (borrowed from word_test)
+let wordList = [];
+let failedWords = [];
+let currentIndex = 0;
+let correctCount = 0;
+let attemptedCount = 0;
+let wrongCount = 0;
+let isLocking = false;
+let quizStartTime = null;
+
 window.onload = async () => {
     if (typeof window.supabase === 'undefined') { alert('無法載入 Supabase 客戶端，請檢查網路或資源載入'); return; }
     supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
     const { data: { session } } = await supabaseClient.auth.getSession();
     if (!session || !session.user) {
-        // 若未登入，導回 login
         window.location.href = 'login.html';
         return;
     }
@@ -62,6 +104,10 @@ window.onload = async () => {
     await loadCategories();
 
     document.getElementById('start-btn').addEventListener('click', startTest);
+    document.getElementById('submit-btn').addEventListener('click', checkAnswer);
+    document.getElementById('answer-input').addEventListener('keypress', function(e){ if (e.key === 'Enter') checkAnswer(); });
+    document.getElementById('star-btn').addEventListener('click', toggleStarCurrentWord);
+    document.getElementById('audio-btn').addEventListener('click', speakCurrentWord);
 }
 
 async function loadCategories() {
@@ -92,7 +138,6 @@ async function loadCategories() {
         sel.appendChild(opt);
     });
 
-    // 初始化 SlimSelect for multiple
     if (slim) slim.destroy();
     slim = new SlimSelect({ select: '#category-select', settings: { showSearch: true }, placeholder: '請選擇分類（可複選）' });
 }
@@ -107,7 +152,6 @@ async function startTest() {
     document.getElementById('start-btn').disabled = true;
     document.getElementById('status').innerText = `正在準備測驗... （分類 ${selected.join(', ')}，僅標記：${onlyMarked ? '是' : '否'}）`;
 
-    // 查單字
     const { data: wordsData, error: wordsError } = await supabaseClient
         .from('words')
         .select('*')
@@ -125,7 +169,6 @@ async function startTest() {
         return;
     }
 
-    // 取得使用者星號狀態
     const { data: statsData } = await supabaseClient
         .from('user_word_stats')
         .select('word_id, is_starred')
@@ -144,24 +187,159 @@ async function startTest() {
         return;
     }
 
-    // 準備測驗資料並導向測驗頁面
-    // 我們將使用 sessionStorage 傳遞題庫（簡單方法）
-    const payload = {
-        words: filtered,
-        started_at: new Date().toISOString(),
-        mode: 'spelling',
-        categories: selected,
-        only_marked: onlyMarked
-    };
+    // 使用篩選後的題庫直接在本頁開始測驗
+    wordList = filtered;
+    wordList.sort(() => Math.random() - 0.5);
+    failedWords = [];
+    currentIndex = 0;
+    correctCount = 0;
+    attemptedCount = 0;
+    wrongCount = 0;
+    isLocking = false;
+    quizStartTime = new Date();
 
-    try {
-        sessionStorage.setItem('start_test_payload', JSON.stringify(payload));
-        // 導向測驗頁面（可指向已存在的 word_test.html 或新的 test runner）
-        window.location.href = 'word_test.html';
-    } catch (e) {
-        document.getElementById('status').innerText = '啟動測驗失敗: ' + e.message;
-        document.getElementById('start-btn').disabled = false;
+    // 隱藏選擇區，顯示測驗區
+    document.getElementById('select-area').classList.add('hidden');
+    document.getElementById('quiz-area').classList.remove('hidden');
+    document.getElementById('status').innerText = '';
+
+    showQuestion();
+}
+
+function showQuestion() {
+    if (!wordList || wordList.length === 0) {
+        document.getElementById('question').innerText = '題庫為空。請返回選擇其他分類。';
+        return;
     }
+    if (currentIndex >= wordList.length) { showSummary(); return; }
+
+    isLocking = false;
+    wrongCount = 0;
+    const currentWord = wordList[currentIndex];
+    document.getElementById('question').innerText = `請翻譯：「${currentWord.ch}」`;
+    const starBtn = document.getElementById('star-btn');
+    if (currentWord.is_starred) starBtn.classList.add('active'); else starBtn.classList.remove('active');
+    document.getElementById('answer-input').value = '';
+    document.getElementById('result-message').innerText = '';
+    document.getElementById('progress').innerText = `進度：${currentIndex+1} / ${wordList.length}`;
+    document.getElementById('answer-input').focus();
+}
+
+async function toggleStarCurrentWord() {
+    if (!wordList[currentIndex] || isLocking || !supabaseClient) return;
+    const currentWord = wordList[currentIndex];
+    currentWord.is_starred = !currentWord.is_starred;
+    const starBtn = document.getElementById('star-btn');
+    if (currentWord.is_starred) starBtn.classList.add('active'); else starBtn.classList.remove('active');
+
+    await supabaseClient
+        .from('user_word_stats')
+        .upsert({ user_id: currentUser.id, word_id: currentWord.id, is_starred: currentWord.is_starred, last_attempt_at: new Date().toISOString() }, { onConflict: 'user_id,word_id' });
+}
+
+function checkAnswer() {
+    if (isLocking || currentIndex >= wordList.length) return;
+    const userInput = document.getElementById('answer-input').value.trim();
+    if (!userInput) return;
+    const currentWord = wordList[currentIndex];
+    const correctAnswer = currentWord.en.trim();
+    const resultMsg = document.getElementById('result-message');
+
+    if (userInput.toLowerCase() === correctAnswer.toLowerCase()) {
+        isLocking = true;
+        attemptedCount++;
+        correctCount++;
+        resultMsg.style.color = '#27ae60';
+        resultMsg.innerText = '⭕ 正確！';
+        speak(correctAnswer);
+        updateScoreBoard();
+        setTimeout(() => { currentIndex++; showQuestion(); }, 1200);
+    } else {
+        wrongCount++;
+        if (!failedWords.some(w => w.id === currentWord.id)) failedWords.push(currentWord);
+        if (wrongCount < 3) {
+            resultMsg.style.color = '#c0392b';
+            resultMsg.innerText = `❌ 錯誤！請再試一次（已答錯 ${wrongCount} 次）`;
+            document.getElementById('answer-input').value = '';
+            document.getElementById('answer-input').focus();
+        } else {
+            isLocking = true;
+            attemptedCount++;
+            resultMsg.style.color = '#c0392b';
+            resultMsg.innerText = `❌ 答錯滿 3 次。正確答案是：【${correctAnswer}】`;
+            speak(correctAnswer);
+            updateScoreBoard();
+            setTimeout(() => { currentIndex++; showQuestion(); }, 2000);
+        }
+    }
+}
+
+function updateScoreBoard() {
+    const rate = attemptedCount === 0 ? 0 : Math.round((correctCount / attemptedCount) * 100);
+    document.getElementById('score').innerText = `即時正確率：${rate}%`;
+}
+
+async function showSummary() {
+    // 儲存紀錄
+    if (wordList.length > 0 && supabaseClient) {
+        const quizEndTime = new Date();
+        try {
+            await supabaseClient.from('quiz_logs').insert({
+                user_id: currentUser.id,
+                quiz_type: 'spelling',
+                category_code: wordList.length>0 ? (Array.isArray(wordList[0].category_code) ? wordList[0].category_code.join(',') : wordList[0].category_code) : '',
+                total_questions: wordList.length,
+                correct_answers: correctCount,
+                accuracy_rate: Math.round((correctCount/wordList.length)*100),
+                start_time: quizStartTime ? quizStartTime.toISOString() : new Date().toISOString(),
+                end_time: quizEndTime.toISOString(),
+                wrong_word_ids: failedWords.map(w=>w.id)
+            });
+        } catch (e) {
+            console.error('寫入 quiz logs 失敗', e);
+        }
+    }
+
+    const summaryArea = document.getElementById('summary-area');
+    const rate = wordList.length === 0 ? 0 : Math.round((correctCount / wordList.length) * 100);
+    let html = `<h3>🎉 測驗完成</h3><p>答對 ${correctCount} 題 / 共 ${wordList.length} 題</p><p>答對率：${rate}%</p>`;
+    if (failedWords.length>0) {
+        html += `<div style="background:#fff3cd;padding:12px;border-radius:6px;margin-top:10px">⚠️ 錯題數：${failedWords.length} <button id="btn-review" class="btn" style="margin-left:12px">重新挑戰錯題本</button></div>`;
+    } else {
+        html += `<p style="color:#27ae60;font-weight:bold">✨ 太強了！沒有錯題！</p>`;
+    }
+    html += `<div style="margin-top:12px"><button id="btn-restart" class="btn">返回選擇並重新挑題</button></div>`;
+    summaryArea.innerHTML = html;
+
+    document.getElementById('btn-restart').addEventListener('click', () => {
+        // reset to selection
+        document.getElementById('select-area').classList.remove('hidden');
+        document.getElementById('quiz-area').classList.add('hidden');
+        document.getElementById('start-btn').disabled = false;
+        summaryArea.innerHTML = '';
+    });
+
+    const btnReview = document.getElementById('btn-review');
+    if (btnReview) btnReview.addEventListener('click', () => {
+        // set wordList to failedWords and restart
+        wordList = [...failedWords];
+        failedWords = [];
+        currentIndex = 0; correctCount = 0; attemptedCount = 0; wrongCount = 0; quizStartTime = new Date();
+        document.getElementById('summary-area').innerHTML = '';
+        showQuestion();
+    });
+}
+
+function speak(text) {
+    if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(text);
+        u.lang = 'en-US'; u.rate = 0.9; window.speechSynthesis.speak(u);
+    }
+}
+
+function speakCurrentWord() {
+    if (isLocking) return; if (wordList[currentIndex]) speak(wordList[currentIndex].en);
 }
 </script>
 </body>
