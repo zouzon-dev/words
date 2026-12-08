@@ -3,77 +3,116 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#f4f7f6">
-  <title>英文單字卡</title>
+  <meta name="theme-color" content="#f6f7fb">
+  <title>英文單字卡｜多分類練習</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
-    :root { color-scheme: light; --green: #2f9e72; --ink: #203047; --muted: #718096; }
+    :root {
+      color-scheme: light;
+      --ink: #202b45;
+      --muted: #78839a;
+      --line: #e8eaf1;
+      --purple: #6b5ce7;
+      --purple-dark: #5546d3;
+      --mint: #e9f8f2;
+      --surface: #fff;
+    }
     * { box-sizing: border-box; }
     body {
-      margin: 0; min-height: 100vh; padding: 20px; display: grid; place-items: center;
+      margin: 0; min-height: 100vh; padding: 24px;
+      display: grid; place-items: center;
+      color: var(--ink);
+      background: radial-gradient(ellipse at 12% 10%, #e8e7ff 0, transparent 34%),
+                  radial-gradient(ellipse at 90% 90%, #dff6ec 0, transparent 32%), #f6f7fb;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
-      color: var(--ink); background: linear-gradient(145deg, #eff8f4, #f3f5fb);
     }
-    .app { width: min(100%, 560px); }
-    .panel { padding: clamp(20px, 5vw, 34px); background: #fff; border-radius: 22px; box-shadow: 0 16px 50px #19314b18; }
-    h1 { margin: 0 0 18px; text-align: center; font-size: clamp(24px, 5vw, 30px); }
-    .user-bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 20px; padding: 10px 12px; background: #f0f4f7; border-radius: 10px; font-size: 13px; }
+    button { font: inherit; }
+    .app { width: min(100%, 590px); }
+    .panel { padding: clamp(20px, 5vw, 36px); background: var(--surface); border: 1px solid #ffffffb8; border-radius: 26px; box-shadow: 0 24px 70px #28325318; }
+    .heading { display: flex; align-items: center; justify-content: center; gap: 12px; margin-bottom: 22px; }
+    .brand-icon { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 16px; background: #efedff; font-size: 25px; }
+    h1 { margin: 0; font-size: clamp(23px, 5vw, 30px); letter-spacing: -.03em; }
+    .subtitle { margin: 5px 0 0; color: var(--muted); font-size: 13px; }
+    .user-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 22px; padding: 11px 13px; border-radius: 12px; background: #f7f8fb; font-size: 13px; }
     .user-email { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    select, button { font: inherit; }
-    select { width: 100%; padding: 12px; margin: 7px 0 15px; border: 1px solid #d5dde5; border-radius: 10px; background: white; color: var(--ink); }
-    .label { display: block; font-size: 14px; font-weight: 700; }
-    .modes { display: flex; gap: 10px; margin: 10px 0 18px; }
-    button { border: 0; border-radius: 10px; padding: 11px 14px; cursor: pointer; font-weight: 700; transition: transform .15s, background .15s; }
+    .logout { border: 0; border-radius: 8px; padding: 7px 10px; color: #b94a56; background: #fff0f1; font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+    .label { display: block; margin-bottom: 8px; font-size: 13px; font-weight: 800; }
+    .category-wrap { position: relative; margin-bottom: 16px; }
+    .category-trigger { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 13px 15px; color: var(--ink); background: white; border: 1px solid #dfe2eb; border-radius: 12px; text-align: left; cursor: pointer; }
+    .category-trigger:disabled { opacity: .6; cursor: wait; }
+    .trigger-copy { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .chevron { margin-left: 12px; color: var(--muted); transition: transform .18s; }
+    .category-wrap.open .chevron { transform: rotate(180deg); }
+    .category-menu { position: absolute; z-index: 5; top: calc(100% + 7px); left: 0; right: 0; display: none; max-height: 290px; overflow: auto; padding: 8px; background: #fff; border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 14px 35px #202b4520; }
+    .category-wrap.open .category-menu { display: block; }
+    .menu-actions { display: flex; justify-content: space-between; padding: 4px 8px 8px; border-bottom: 1px solid #f0f1f5; }
+    .text-button { padding: 4px 0; color: var(--purple); border: 0; background: none; font-size: 12px; font-weight: 700; cursor: pointer; }
+    .category-option { display: flex; align-items: center; gap: 10px; padding: 10px 8px; border-radius: 9px; font-size: 14px; cursor: pointer; }
+    .category-option:hover { background: #f7f6ff; }
+    .category-option input { width: 17px; height: 17px; margin: 0; accent-color: var(--purple); }
+    .modes { display: flex; gap: 8px; padding: 4px; margin-bottom: 18px; border-radius: 12px; background: #f3f4f8; }
+    .mode-btn { flex: 1; padding: 10px 8px; color: #6c7488; border: 0; border-radius: 9px; background: transparent; font-size: 14px; font-weight: 750; cursor: pointer; transition: .15s ease; }
+    .mode-btn.active { color: var(--purple-dark); background: white; box-shadow: 0 2px 8px #27304d12; }
+    .progress-row { display: flex; align-items: center; justify-content: space-between; margin: 0 2px 10px; color: var(--muted); font-size: 13px; }
+    .progress-track { height: 5px; flex: 1; margin-left: 12px; overflow: hidden; border-radius: 99px; background: #eeeef4; }
+    .progress-fill { width: 0; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #8274f4, #5bc4a0); transition: width .25s ease; }
+    .card { position: relative; min-height: 265px; padding: 36px 20px 26px; display: flex; flex-direction: column; justify-content: center; align-items: center; border: 1px solid #ececf4; border-radius: 20px; background: linear-gradient(155deg, #fff, #fcfbff); text-align: center; touch-action: pan-y; }
+    .card-kicker { position: absolute; top: 17px; left: 18px; color: #a0a5b4; font-size: 11px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+    .word { overflow-wrap: anywhere; font-size: clamp(38px, 10vw, 58px); font-weight: 850; letter-spacing: -.035em; }
+    .translation { margin-top: 12px; color: #5b6680; font-size: 24px; }
+    .hint { min-height: 20px; margin-top: 12px; color: #9aa2b2; font-size: 14px; }
+    .actions { display: flex; gap: 10px; margin: 15px 0; }
+    .audio-btn, .star-btn, .navigation button { border: 0; border-radius: 11px; font-weight: 750; cursor: pointer; transition: transform .15s, opacity .15s; }
     button:hover:not(:disabled) { transform: translateY(-1px); }
     button:disabled { opacity: .45; cursor: not-allowed; }
-    .mode-btn { flex: 1; background: #eef2f5; color: #435267; }
-    .mode-btn.active { color: white; background: var(--green); }
-    .progress { text-align: center; color: var(--muted); font-size: 14px; margin: 4px 0 18px; }
-    .card { min-height: 240px; padding: 30px 16px 22px; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; border: 1px solid #e8edf1; border-radius: 18px; background: #fbfdfc; touch-action: pan-y; user-select: none; }
-    .word { font-size: clamp(38px, 10vw, 56px); font-weight: 800; letter-spacing: .01em; overflow-wrap: anywhere; }
-    .translation { margin-top: 12px; color: #526579; font-size: 24px; }
-    .hint { margin-top: 10px; min-height: 22px; color: #95a3af; }
-    .actions { display: flex; gap: 10px; margin: 16px 0; }
-    .audio-btn { flex: 1; color: #fff; background: #1687a7; }
-    .star-btn { min-width: 62px; color: #8693a0; background: #f0f3f5; font-size: 22px; }
-    .star-btn.active { color: #e6a700; background: #fff5d5; }
-    .navigation { display: flex; gap: 12px; }
-    .navigation button { flex: 1; color: white; background: #50677d; }
-    .status { min-height: 24px; text-align: center; margin: 14px 0 0; color: #64748b; font-size: 14px; }
-    .logout { padding: 6px 10px; color: white; background: #e35b58; font-size: 12px; white-space: nowrap; }
-    .tip { margin: 14px 0 0; text-align: center; color: #98a4af; font-size: 12px; }
-    @media (max-width: 380px) { body { padding: 12px; } .panel { padding: 18px; } .card { min-height: 205px; } }
+    .audio-btn { flex: 1; padding: 12px; color: white; background: var(--purple); }
+    .star-btn { min-width: 54px; padding: 8px 14px; color: #8992a4; background: #f1f2f6; font-size: 23px; }
+    .star-btn.active { color: #e5a900; background: #fff5d6; }
+    .navigation { display: flex; gap: 10px; }
+    .navigation button { flex: 1; padding: 12px; color: #4a5670; background: #eef0f6; }
+    .status { min-height: 22px; margin: 13px 0 0; color: #657189; font-size: 13px; text-align: center; }
+    .tip { margin: 5px 0 0; color: #a0a7b5; font-size: 12px; text-align: center; }
+    @media (max-width: 390px) { body { padding: 12px; } .panel { padding: 20px 16px; } .card { min-height: 225px; } }
   </style>
 </head>
 <body>
   <main class="app">
     <section class="panel">
-      <h1>🗂️ 英文單字卡</h1>
+      <header class="heading">
+        <div class="brand-icon" aria-hidden="true">🗂️</div>
+        <div><h1>英文單字卡</h1><p class="subtitle">挑選分類，開始你的練習</p></div>
+      </header>
       <div class="user-bar"><span class="user-email">👤 學生：<span id="user-email">載入中...</span></span><button class="logout" id="logout-btn">登出</button></div>
 
-      <label class="label" for="category-select">選擇單字分類</label>
-      <select id="category-select" disabled><option>正在載入分類...</option></select>
+      <label class="label" id="category-label">選擇單字分類（可複選）</label>
+      <div class="category-wrap" id="category-wrap">
+        <button class="category-trigger" id="category-trigger" type="button" aria-haspopup="true" aria-expanded="false" aria-labelledby="category-label category-summary" disabled>
+          <span class="trigger-copy" id="category-summary">正在載入分類...</span><span class="chevron" aria-hidden="true">⌄</span>
+        </button>
+        <div class="category-menu" id="category-menu" role="group" aria-label="單字分類">
+          <div class="menu-actions"><button class="text-button" id="select-all-btn" type="button">全選</button><button class="text-button" id="clear-selection-btn" type="button">清除選取</button></div>
+          <div id="category-options"></div>
+        </div>
+      </div>
       <div class="modes" aria-label="單字範圍">
-        <button class="mode-btn active" data-mode="all">📚 全部單字</button>
-        <button class="mode-btn" data-mode="marked">⭐ 標記單字</button>
+        <button class="mode-btn active" data-mode="all" type="button">📚 全部單字</button>
+        <button class="mode-btn" data-mode="marked" type="button">⭐ 標記單字</button>
       </div>
 
-      <div class="progress" id="progress">進度：0 / 0</div>
+      <div class="progress-row"><span id="progress">進度：0 / 0</span><div class="progress-track" aria-hidden="true"><div class="progress-fill" id="progress-fill"></div></div></div>
       <article class="card" id="word-card" aria-live="polite">
+        <span class="card-kicker">WORD CARD</span>
         <div class="word" id="word">載入中...</div>
         <div class="translation" id="translation"></div>
         <div class="hint" id="hint"></div>
       </article>
       <div class="actions">
-        <button class="audio-btn" id="speak-btn" disabled>🔊 英文發音</button>
-        <button class="star-btn" id="star-btn" title="標記單字" aria-label="標記單字" disabled>☆</button>
+        <button class="audio-btn" id="speak-btn" type="button" disabled>🔊 英文發音</button>
+        <button class="star-btn" id="star-btn" type="button" title="標記單字" aria-label="標記單字" disabled>☆</button>
       </div>
-      <div class="navigation">
-        <button id="previous-btn" disabled>← 上一張</button>
-        <button id="next-btn" disabled>下一張 →</button>
-      </div>
+      <div class="navigation"><button id="previous-btn" type="button" disabled>← 上一張</button><button id="next-btn" type="button" disabled>下一張 →</button></div>
       <p class="status" id="status" role="status"></p>
-      <p class="tip">提示：可點擊左右按鈕，或在卡片上左右滑動切換單字。</p>
+      <p class="tip">提示：可使用左右方向鍵，或在卡片上左右滑動切換單字。</p>
     </section>
   </main>
 
@@ -86,7 +125,7 @@
     let currentIndex = 0;
     let currentMode = 'all';
     let touchStartX = null;
-    const $ = (id) => document.getElementById(id);
+    const $ = id => document.getElementById(id);
 
     window.addEventListener('load', initialize);
 
@@ -109,7 +148,23 @@
         await client.auth.signOut();
         location.href = 'login.html';
       });
-      $('category-select').addEventListener('change', loadWords);
+      $('category-trigger').addEventListener('click', toggleCategoryMenu);
+      $('select-all-btn').addEventListener('click', () => setAllCategories(true));
+      $('clear-selection-btn').addEventListener('click', () => setAllCategories(false));
+      $('category-options').addEventListener('change', event => {
+        if (event.target.matches('input[type="checkbox"]')) {
+          updateCategorySummary();
+          loadWords();
+        }
+      });
+      document.addEventListener('click', event => {
+        if (!$('category-wrap').contains(event.target)) setCategoryMenuOpen(false);
+      });
+      document.addEventListener('keydown', event => {
+        if (event.key === 'Escape') setCategoryMenuOpen(false);
+        if (event.key === 'ArrowLeft') changeCard(-1);
+        if (event.key === 'ArrowRight') changeCard(1);
+      });
       document.querySelectorAll('.mode-btn').forEach(button => button.addEventListener('click', () => {
         currentMode = button.dataset.mode;
         document.querySelectorAll('.mode-btn').forEach(item => item.classList.toggle('active', item === button));
@@ -126,33 +181,71 @@
         if (Math.abs(distance) > 45) changeCard(distance < 0 ? 1 : -1);
         touchStartX = null;
       }, { passive: true });
-      document.addEventListener('keydown', event => {
-        if (event.key === 'ArrowLeft') changeCard(-1);
-        if (event.key === 'ArrowRight') changeCard(1);
-      });
     }
 
     async function loadCategories() {
-      const select = $('category-select');
+      const trigger = $('category-trigger');
       const { data, error } = await client.from('categories').select('code, name').order('created_at', { ascending: true });
       if (error) throw error;
-      select.innerHTML = '';
+      const options = $('category-options');
+      options.innerHTML = '';
       if (!data?.length) {
-        select.add(new Option('目前沒有單字分類', ''));
+        $('category-summary').textContent = '目前沒有單字分類';
         showEmpty('請先至後台新增單字分類。');
         return;
       }
-      data.forEach(category => select.add(new Option(`${category.name} (${category.code})`, category.code)));
-      select.disabled = false;
+      data.forEach((category, index) => {
+        const label = document.createElement('label');
+        label.className = 'category-option';
+        const checkbox = document.createElement('input');
+        checkbox.type = 'checkbox';
+        checkbox.value = category.code;
+        checkbox.checked = index === 0;
+        const text = document.createElement('span');
+        text.textContent = `${category.name} (${category.code})`;
+        label.append(checkbox, text);
+        options.append(label);
+      });
+      trigger.disabled = false;
+      updateCategorySummary();
       await loadWords();
     }
 
+    function getSelectedCategories() {
+      return [...$('category-options').querySelectorAll('input[type="checkbox"]:checked')].map(input => input.value);
+    }
+
+    function updateCategorySummary() {
+      const selected = getSelectedCategories();
+      const total = $('category-options').querySelectorAll('input[type="checkbox"]').length;
+      $('category-summary').textContent = selected.length === 0 ? '請至少選擇一個分類' : selected.length === total ? `已選擇全部分類（${total}）` : `已選擇 ${selected.length} 個分類`;
+    }
+
+    function setAllCategories(checked) {
+      $('category-options').querySelectorAll('input[type="checkbox"]').forEach(input => { input.checked = checked; });
+      updateCategorySummary();
+      loadWords();
+    }
+
+    function toggleCategoryMenu() {
+      setCategoryMenuOpen(!$('category-wrap').classList.contains('open'));
+    }
+
+    function setCategoryMenuOpen(open) {
+      $('category-wrap').classList.toggle('open', open);
+      $('category-trigger').setAttribute('aria-expanded', String(open));
+    }
+
     async function loadWords() {
-      const category = $('category-select').value;
-      if (!category) return;
+      const categories = getSelectedCategories();
+      if (!categories.length) {
+        showEmpty('請至少選擇一個單字分類。');
+        return;
+      }
       showStatus('正在載入單字...');
       setControlsDisabled(true);
-      const { data: words, error } = await client.from('words').select('*').eq('category_code', category);
+      let query = client.from('words').select('*').in('category_code', categories);
+      const { data: words, error } = await query;
       if (error) { showEmpty(`載入單字失敗：${error.message}`); return; }
 
       const { data: stats, error: statsError } = await client.from('user_word_stats')
@@ -163,7 +256,7 @@
       if (currentMode === 'marked') wordList = wordList.filter(item => item.is_starred);
       currentIndex = 0;
       if (!wordList.length) {
-        showEmpty(currentMode === 'marked' ? '此分類目前沒有標記的單字。' : '此分類目前沒有單字。');
+        showEmpty(currentMode === 'marked' ? '所選分類目前沒有標記的單字。' : '所選分類目前沒有單字。');
         return;
       }
       showCard(true);
@@ -176,6 +269,7 @@
       $('translation').textContent = item.ch || '';
       $('hint').textContent = item.hint ? `提示：${item.hint}` : '';
       $('progress').textContent = `進度：${currentIndex + 1} / ${wordList.length}`;
+      $('progress-fill').style.width = `${((currentIndex + 1) / wordList.length) * 100}%`;
       $('star-btn').textContent = item.is_starred ? '★' : '☆';
       $('star-btn').classList.toggle('active', item.is_starred);
       $('star-btn').setAttribute('aria-label', item.is_starred ? '取消標記' : '標記單字');
@@ -241,6 +335,7 @@
       $('translation').textContent = message;
       $('hint').textContent = '';
       $('progress').textContent = '進度：0 / 0';
+      $('progress-fill').style.width = '0';
       $('star-btn').textContent = '☆';
       $('star-btn').classList.remove('active');
       setControlsDisabled(true);
