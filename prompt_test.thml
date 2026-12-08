@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#f6f7fb">
+  <title>閱讀測驗提示詞產生器</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root { color-scheme: light; --ink: #202b45; --muted: #78839a; --purple: #6b5ce7; --purple-dark: #5546d3; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; padding: 24px; display: grid; place-items: center; color: var(--ink); background: radial-gradient(ellipse at 12% 10%, #e8e7ff 0, transparent 34%), radial-gradient(ellipse at 90% 85%, #dcf6ec 0, transparent 32%), #f6f7fb; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    button { font: inherit; }
+    .app { width: min(100%, 700px); }
+    .panel { padding: clamp(20px, 5vw, 36px); background: #fff; border: 1px solid #ffffffb8; border-radius: 26px; box-shadow: 0 24px 70px #28325318; }
+    .heading { display: flex; align-items: center; justify-content: center; gap: 12px; margin-bottom: 22px; }
+    .brand-icon { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 16px; background: #efedff; font-size: 25px; }
+    h1 { margin: 0; font-size: clamp(23px, 5vw, 30px); letter-spacing: -.03em; }
+    .subtitle { margin: 5px 0 0; color: var(--muted); font-size: 13px; }
+    .user-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 22px; padding: 11px 13px; border-radius: 12px; background: #f7f8fb; font-size: 13px; }
+    .user-email { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .logout { border: 0; border-radius: 8px; padding: 7px 10px; color: #b94a56; background: #fff0f1; font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+    .label { display: block; margin: 0 0 8px; font-size: 13px; font-weight: 800; }
+    .category-wrap { position: relative; margin-bottom: 8px; }
+    .category-trigger { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 13px 15px; color: var(--ink); background: white; border: 1px solid #dfe2eb; border-radius: 12px; text-align: left; cursor: pointer; }
+    .category-trigger:disabled { opacity: .6; cursor: wait; }
+    .trigger-copy { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .chevron { margin-left: 12px; color: var(--muted); transition: transform .18s; }
+    .category-wrap.open .chevron { transform: rotate(180deg); }
+    .category-menu { position: absolute; z-index: 5; top: calc(100% + 7px); left: 0; right: 0; display: none; max-height: 290px; overflow: auto; padding: 8px; background: #fff; border: 1px solid #e8eaf1; border-radius: 12px; box-shadow: 0 12px 30px #2832531c; }
+    .category-wrap.open .category-menu { display: block; }
+    .menu-actions { display: flex; justify-content: space-between; padding: 4px 8px 8px; border-bottom: 1px solid #f0f1f5; }
+    .text-button { padding: 4px 0; color: var(--purple); border: 0; background: none; font-size: 12px; font-weight: 700; cursor: pointer; }
+    .category-option { display: flex; align-items: center; gap: 10px; padding: 10px 8px; border-radius: 9px; font-size: 14px; cursor: pointer; }
+    .category-option:hover { background: #f7f6ff; }
+    .category-option input { width: 17px; height: 17px; margin: 0; accent-color: var(--purple); }
+    .selected-categories { min-height: 20px; margin: 0 0 16px; color: #657189; font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; }
+    .modes { display: flex; gap: 8px; padding: 4px; margin-bottom: 18px; border-radius: 12px; background: #f3f4f8; }
+    .mode-btn { flex: 1; padding: 10px 8px; color: #6c7488; border: 0; border-radius: 9px; background: transparent; font-size: 14px; font-weight: 750; cursor: pointer; }
+    .mode-btn.active { color: var(--purple-dark); background: white; box-shadow: 0 2px 8px #27304d12; }
+    .prompt-label { display: block; margin-bottom: 8px; font-size: 14px; font-weight: 800; }
+    textarea { display: block; width: 100%; min-height: 180px; resize: vertical; padding: 14px; border: 1px solid #dfe2eb; border-radius: 12px; color: var(--ink); background: #fcfcff; font: 15px/1.7 inherit; line-height: 1.7; }
+    .actions { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+    .copy-btn { padding: 11px 16px; color: white; background: var(--purple); border: 0; border-radius: 10px; font-weight: 750; cursor: pointer; }
+    .copy-btn:disabled { opacity: .45; cursor: not-allowed; }
+    .word-count { color: var(--muted); font-size: 13px; }
+    .status { min-height: 22px; margin: 13px 0 0; color: #657189; font-size: 13px; text-align: center; }
+    @media (max-width: 390px) { body { padding: 12px; } .panel { padding: 20px 16px; } }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <section class="panel">
+      <header class="heading"><div class="brand-icon" aria-hidden="true">📝</div><div><h1>閱讀測驗提示詞</h1><p class="subtitle">選擇單字集與標記範圍，自動產生提示詞</p></div></header>
+      <div class="user-bar"><span class="user-email">👤 學生：<span id="user-email">載入中...</span></span><button class="logout" id="logout-btn" type="button">登出</button></div>
+      <label class="label" id="category-label">選擇單字分類（可複選）</label>
+      <div class="category-wrap" id="category-wrap">
+        <button class="category-trigger" id="category-trigger" type="button" aria-haspopup="true" aria-expanded="false" aria-labelledby="category-label category-summary" disabled><span class="trigger-copy" id="category-summary">載入分類中...</span><span class="chevron" aria-hidden="true">▼</span></button>
+        <div class="category-menu" id="category-menu" role="group" aria-label="單字分類">
+          <div class="menu-actions"><button class="text-button" id="select-all-btn" type="button">全選</button><button class="text-button" id="clear-selection-btn" type="button">清除選取</button></div>
+          <div id="category-options"></div>
+        </div>
+      </div>
+      <p class="selected-categories" id="selected-categories" aria-live="polite">目前沒有選取單字集</p>
+      <div class="modes" aria-label="單字範圍"><button class="mode-btn active" data-mode="all" type="button">📚 全部單字</button><button class="mode-btn" data-mode="marked" type="button">⭐ 已標記單字</button></div>
+      <label class="prompt-label" for="prompt-text">產生的提示詞（可自行編輯）</label>
+      <textarea id="prompt-text" placeholder="選擇單字分類後，提示詞會自動產生。" aria-describedby="status"></textarea>
+      <div class="actions"><button class="copy-btn" id="copy-btn" type="button" disabled>複製提示詞</button><span class="word-count" id="word-count">單字數：0</span></div>
+      <p class="status" id="status" role="status" aria-live="polite"></p>
+    </section>
+  </main>
+  <script>
+    const SUPABASE_URL = 'https://phwecknpfeewbtwwmhik.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_Q5qLW7iV1QdlJRTcJLRaig_B4sMfP-P';
+    // 與 flash.html 共用分類選取的 localStorage key 格式。
+    const CATEGORY_STORAGE_KEY = 'words-selected-categories';
+    const client = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    let currentUser = null;
+    let currentMode = 'all';
+    const $ = id => document.getElementById(id);
+
+    window.addEventListener('load', initialize);
+
+    async function initialize() {
+      try {
+        const { data: { session }, error } = await client.auth.getSession();
+        if (error) throw error;
+        if (!session?.user) { location.href = 'login.html'; return; }
+        currentUser = session.user;
+        $('user-email').textContent = currentUser.email || '已登入';
+        bindEvents();
+        await loadCategories();
+      } catch (error) {
+        showStatus(`初始化失敗：${error.message}`);
+      }
+    }
+
+    function bindEvents() {
+      $('logout-btn').addEventListener('click', async () => { await client.auth.signOut(); location.href = 'login.html'; });
+      $('category-trigger').addEventListener('click', () => setCategoryMenuOpen(!$('category-wrap').classList.contains('open')));
+      $('select-all-btn').addEventListener('click', () => setAllCategories(true));
+      $('clear-selection-btn').addEventListener('click', () => setAllCategories(false));
+      $('category-options').addEventListener('change', event => {
+        if (event.target.matches('input[type="checkbox"]')) { updateCategorySummary(); loadWords(); }
+      });
+      document.addEventListener('click', event => { if (!$('category-wrap').contains(event.target)) setCategoryMenuOpen(false); });
+      document.addEventListener('keydown', event => { if (event.key === 'Escape') setCategoryMenuOpen(false); });
+      document.querySelectorAll('.mode-btn').forEach(button => button.addEventListener('click', () => {
+        currentMode = button.dataset.mode;
+        document.querySelectorAll('.mode-btn').forEach(item => item.classList.toggle('active', item === button));
+        loadWords();
+      }));
+      $('copy-btn').addEventListener('click', copyPrompt);
+    }
+
+    async function loadCategories() {
+      const { data, error } = await client.from('categories').select('code, name').order('created_at', { ascending: true });
+      if (error) throw error;
+      const options = $('category-options');
+      options.innerHTML = '';
+      if (!data?.length) {
+        $('category-summary').textContent = '目前沒有單字分類';
+        $('selected-categories').textContent = '目前沒有可選的單字集';
+        updatePrompt([]);
+        showStatus('目前沒有可選的單字分類。');
+        return;
+      }
+      let savedCategories = null;
+      try {
+        const saved = localStorage.getItem(`${CATEGORY_STORAGE_KEY}:${currentUser.id}`);
+        if (saved !== null) savedCategories = JSON.parse(saved);
+      } catch (error) { console.warn('無法讀取已儲存的單字分類選取狀態。', error); }
+      data.forEach((category, index) => {
+        const label = document.createElement('label');
+        label.className = 'category-option';
+        const checkbox = document.createElement('input');
+        checkbox.type = 'checkbox';
+        checkbox.value = category.code;
+        checkbox.checked = Array.isArray(savedCategories) ? savedCategories.includes(category.code) : index === 0;
+        const text = document.createElement('span');
+        text.textContent = `${category.name} (${category.code})`;
+        label.append(checkbox, text);
+        options.append(label);
+      });
+      $('category-trigger').disabled = false;
+      updateCategorySummary();
+      await loadWords();
+    }
+
+    function getSelectedCategories() {
+      return [...$('category-options').querySelectorAll('input[type="checkbox"]:checked')].map(input => input.value);
+    }
+
+    function updateCategorySummary() {
+      const selected = getSelectedCategories();
+      const total = $('category-options').querySelectorAll('input[type="checkbox"]').length;
+      $('category-summary').textContent = selected.length === 0 ? '請至少選擇一個分類' : selected.length === total ? `已選擇全部分類（${total}）` : `已選擇 ${selected.length} 個分類`;
+      const selectedNames = [...$('category-options').querySelectorAll('input[type="checkbox"]:checked')]
+        .map(input => input.nextElementSibling?.textContent || input.value);
+      $('selected-categories').textContent = selectedNames.length ? `目前選取的單字集：${selectedNames.join('、')}` : '目前沒有選取單字集';
+      if (currentUser) {
+        try { localStorage.setItem(`${CATEGORY_STORAGE_KEY}:${currentUser.id}`, JSON.stringify(selected)); }
+        catch (error) { console.warn('無法儲存單字分類選取狀態。', error); }
+      }
+    }
+
+    function setAllCategories(checked) {
+      $('category-options').querySelectorAll('input[type="checkbox"]').forEach(input => { input.checked = checked; });
+      updateCategorySummary();
+      loadWords();
+    }
+
+    function setCategoryMenuOpen(open) {
+      $('category-wrap').classList.toggle('open', open);
+      $('category-trigger').setAttribute('aria-expanded', String(open));
+    }
+
+    async function loadWords() {
+      const categories = getSelectedCategories();
+      if (!categories.length) {
+        updatePrompt([]);
+        showStatus('請至少選擇一個單字分類。');
+        return;
+      }
+      showStatus('正在載入單字...');
+      $('copy-btn').disabled = true;
+      const { data: words, error } = await client.from('words').select('id, en').in('category_code', categories);
+      if (error) { updatePrompt([]); showStatus(`載入單字失敗：${error.message}`); return; }
+      let wordList = words || [];
+      if (currentMode === 'marked') {
+        const { data: stats, error: statsError } = await client.from('user_word_stats').select('word_id').eq('user_id', currentUser.id).eq('is_starred', true);
+        if (statsError) { updatePrompt([]); showStatus(`載入標記狀態失敗：${statsError.message}`); return; }
+        const markedIds = new Set((stats || []).map(item => String(item.word_id)));
+        wordList = wordList.filter(item => markedIds.has(String(item.id)));
+      }
+      const vocabulary = [...new Set(wordList.map(item => item.en).filter(Boolean))];
+      updatePrompt(vocabulary);
+      showStatus(vocabulary.length ? '' : currentMode === 'marked' ? '所選分類目前沒有標記的單字。' : '所選分類目前沒有單字。');
+    }
+
+    function updatePrompt(words) {
+      $('prompt-text').value = words.length
+        ? `生成一個國中程度的文章作為閱讀測驗，一共有5題，用到下列的單字：${words.join(', ')}`
+        : '';
+      $('word-count').textContent = `單字數：${words.length}`;
+      $('copy-btn').disabled = words.length === 0;
+    }
+
+    async function copyPrompt() {
+      try {
+        await navigator.clipboard.writeText($('prompt-text').value);
+        showStatus('提示詞已複製。');
+      } catch (error) {
+        $('prompt-text').select();
+        showStatus('無法自動複製，已選取文字，請手動複製。');
+      }
+    }
+
+    function showStatus(message) { $('status').textContent = message; }
+  </script>
+</body>
+</html>
