@@ -38,9 +38,10 @@
     .modes { display: flex; gap: 8px; padding: 4px; margin-bottom: 18px; border-radius: 12px; background: #f3f4f8; }
     .mode-btn { flex: 1; padding: 10px 8px; color: #6c7488; border: 0; border-radius: 9px; background: transparent; font-size: 14px; font-weight: 750; cursor: pointer; }
     .mode-btn.active { color: var(--purple-dark); background: white; box-shadow: 0 2px 8px #27304d12; }
+    .prompt-section + .prompt-section { margin-top: 22px; }
     .prompt-label { display: block; margin-bottom: 8px; font-size: 14px; font-weight: 800; }
-    textarea { display: block; width: 100%; min-height: 180px; resize: vertical; padding: 14px; border: 1px solid #dfe2eb; border-radius: 12px; color: var(--ink); background: #fcfcff; font: 15px/1.7 inherit; line-height: 1.7; }
-    .actions { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+    textarea { display: block; width: 100%; min-height: 150px; resize: vertical; padding: 14px; border: 1px solid #dfe2eb; border-radius: 12px; color: var(--ink); background: #fcfcff; font-family: inherit; font-size: 15px; line-height: 1.7; }
+    .actions { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
     .copy-btn { padding: 11px 16px; color: white; background: var(--purple); border: 0; border-radius: 10px; font-weight: 750; cursor: pointer; }
     .copy-btn:disabled { opacity: .45; cursor: not-allowed; }
     .word-count { color: var(--muted); font-size: 13px; }
@@ -63,9 +64,18 @@
       </div>
       <p class="selected-categories" id="selected-categories" aria-live="polite">目前沒有選取單字集</p>
       <div class="modes" aria-label="單字範圍"><button class="mode-btn active" data-mode="all" type="button">📚 全部單字</button><button class="mode-btn" data-mode="marked" type="button">⭐ 已標記單字</button></div>
-      <label class="prompt-label" for="prompt-text">產生的提示詞（可自行編輯）</label>
-      <textarea id="prompt-text" placeholder="選擇單字分類後，提示詞會自動產生。" aria-describedby="status"></textarea>
-      <div class="actions"><button class="copy-btn" id="copy-btn" type="button" disabled>複製提示詞</button><span class="word-count" id="word-count">單字數：0</span></div>
+
+      <section class="prompt-section">
+        <label class="prompt-label" for="prompt-text">閱讀測驗提示詞（可自行編輯）</label>
+        <textarea id="prompt-text" placeholder="選擇單字分類後，提示詞會自動產生。" aria-describedby="status"></textarea>
+        <div class="actions"><button class="copy-btn" id="copy-btn" type="button" disabled>複製閱讀測驗提示詞</button><span class="word-count" id="word-count">單字數：0</span></div>
+      </section>
+
+      <section class="prompt-section">
+        <label class="prompt-label" for="cloze-prompt-text">文章克漏字選擇提示詞（題數依單字數）</label>
+        <textarea id="cloze-prompt-text" placeholder="選擇單字分類後，提示詞會自動產生。" aria-describedby="status"></textarea>
+        <div class="actions"><button class="copy-btn" id="copy-cloze-btn" type="button" disabled>複製克漏字提示詞</button><span class="word-count" id="cloze-word-count">單字數／題數：0</span></div>
+      </section>
       <p class="status" id="status" role="status" aria-live="polite"></p>
     </section>
   </main>
@@ -110,7 +120,8 @@
         document.querySelectorAll('.mode-btn').forEach(item => item.classList.toggle('active', item === button));
         loadWords();
       }));
-      $('copy-btn').addEventListener('click', copyPrompt);
+      $('copy-btn').addEventListener('click', () => copyPrompt('prompt-text', '閱讀測驗提示詞已複製。'));
+      $('copy-cloze-btn').addEventListener('click', () => copyPrompt('cloze-prompt-text', '克漏字提示詞已複製。'));
     }
 
     async function loadCategories() {
@@ -121,7 +132,7 @@
       if (!data?.length) {
         $('category-summary').textContent = '目前沒有單字分類';
         $('selected-categories').textContent = '目前沒有可選的單字集';
-        updatePrompt([]);
+        updatePrompts([]);
         showStatus('目前沒有可選的單字分類。');
         return;
       }
@@ -178,40 +189,46 @@
     async function loadWords() {
       const categories = getSelectedCategories();
       if (!categories.length) {
-        updatePrompt([]);
+        updatePrompts([]);
         showStatus('請至少選擇一個單字分類。');
         return;
       }
       showStatus('正在載入單字...');
       $('copy-btn').disabled = true;
+      $('copy-cloze-btn').disabled = true;
       const { data: words, error } = await client.from('words').select('id, en').in('category_code', categories);
-      if (error) { updatePrompt([]); showStatus(`載入單字失敗：${error.message}`); return; }
+      if (error) { updatePrompts([]); showStatus(`載入單字失敗：${error.message}`); return; }
       let wordList = words || [];
       if (currentMode === 'marked') {
         const { data: stats, error: statsError } = await client.from('user_word_stats').select('word_id').eq('user_id', currentUser.id).eq('is_starred', true);
-        if (statsError) { updatePrompt([]); showStatus(`載入標記狀態失敗：${statsError.message}`); return; }
+        if (statsError) { updatePrompts([]); showStatus(`載入標記狀態失敗：${statsError.message}`); return; }
         const markedIds = new Set((stats || []).map(item => String(item.word_id)));
         wordList = wordList.filter(item => markedIds.has(String(item.id)));
       }
       const vocabulary = [...new Set(wordList.map(item => item.en).filter(Boolean))];
-      updatePrompt(vocabulary);
+      updatePrompts(vocabulary);
       showStatus(vocabulary.length ? '' : currentMode === 'marked' ? '所選分類目前沒有標記的單字。' : '所選分類目前沒有單字。');
     }
 
-    function updatePrompt(words) {
+    function updatePrompts(words) {
       $('prompt-text').value = words.length
         ? `生成一個國中程度的文章作為閱讀測驗，一共有5題，用到下列的單字：${words.join(', ')}`
         : '';
+      $('cloze-prompt-text').value = words.length
+        ? `生成文章克漏字選擇，一共有${words.length}題，必需用到下列單字：${words.join(', ')}`
+        : '';
       $('word-count').textContent = `單字數：${words.length}`;
+      $('cloze-word-count').textContent = `單字數／題數：${words.length}`;
       $('copy-btn').disabled = words.length === 0;
+      $('copy-cloze-btn').disabled = words.length === 0;
     }
 
-    async function copyPrompt() {
+    async function copyPrompt(textareaId, successMessage) {
       try {
-        await navigator.clipboard.writeText($('prompt-text').value);
-        showStatus('提示詞已複製。');
+        await navigator.clipboard.writeText($(textareaId).value);
+        showStatus(successMessage);
       } catch (error) {
-        $('prompt-text').select();
+        $(textareaId).select();
         showStatus('無法自動複製，已選取文字，請手動複製。');
       }
     }
