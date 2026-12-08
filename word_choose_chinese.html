@@ -31,8 +31,13 @@
         .category-option:hover { background: #f7f6ff; }
         .category-option input { width: 17px; height: 17px; margin: 0; accent-color: var(--purple); }
         .selected-categories { min-height: 20px; margin: 0 0 16px; color: #657189; font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; }
+        .modes { display: flex; gap: 8px; padding: 4px; margin-bottom: 16px; border-radius: 12px; background: #f3f4f8; }
+        .mode-btn { flex: 1; padding: 10px 8px; color: #6c7488; border: 0; border-radius: 9px; background: transparent; font-size: 14px; font-weight: 750; cursor: pointer; }
+        .mode-btn.active { color: var(--purple-dark); background: white; box-shadow: 0 2px 8px #27304d12; }
+        button:disabled { opacity: .5; cursor: not-allowed; }
         .score-board { margin: 12px 2px 10px; font-size: 13px; color: var(--muted); display: flex; justify-content: space-between; }
-        .question-box { font-size: clamp(30px, 8vw, 42px); font-weight: 800; margin: 15px 0; color: #2c3e50; text-align: center; background: #f8fafc; padding: 25px 20px; border-radius: 14px; border: 1px solid #e2e8f0; overflow-wrap: anywhere; }
+        .question-box { font-size: clamp(30px, 8vw, 42px); font-weight: 800; margin: 15px 0 10px; color: #2c3e50; text-align: center; background: #f8fafc; padding: 25px 20px; border-radius: 14px; border: 1px solid #e2e8f0; overflow-wrap: anywhere; }
+        .question-actions { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 0 0 15px; }
         .options-group { display: flex; flex-direction: column; gap: 10px; margin: 18px 0; }
         .option-btn { padding: 14px 18px; font-size: 16px; text-align: left; background-color: #ffffff; color: #334155; border: 2px solid #e2e8f0; border-radius: 10px; cursor: pointer; transition: all 0.2s; font-weight: 500; }
         .option-btn:hover:not(:disabled) { background-color: #f1f5f9; border-color: #cbd5e1; }
@@ -40,8 +45,10 @@
         .option-btn.incorrect { background-color: #ef4444 !important; color: white !important; border-color: #dc2626 !important; }
         button.btn-audio { background-color: var(--purple); color: white; border: none; padding: 10px 15px; border-radius: 9px; cursor: pointer; font-size: 14px; font-weight: bold; }
         button.btn-audio:hover { background-color: var(--purple-dark); }
-        button.btn-action { background-color: #3498db; color: white; border: none; padding: 12px 20px; border-radius: 9px; cursor: pointer; font-size: 16px; }
-        .result { margin-top: 20px; font-size: 18px; font-weight: bold; min-height: 27px; text-align: center; }
+        .star-btn { min-width: 54px; padding: 7px 13px; color: #8992a4; background: #f1f2f6; border: 0; border-radius: 9px; font-size: 22px; cursor: pointer; }
+        .star-btn.active { color: #e5a900; background: #fff5d6; }
+        .btn-action { background-color: #3498db; color: white; border: none; padding: 12px 20px; border-radius: 9px; cursor: pointer; font-size: 16px; }
+        .result { margin-top: 20px; font-size: 16px; font-weight: bold; min-height: 27px; text-align: center; }
         .success { color: #27ae60; }
         .error { color: #c0392b; }
         @media (max-width: 390px) { body { padding: 12px; } .container { padding: 20px 16px; } }
@@ -67,10 +74,11 @@
             </div>
         </div>
         <p class="selected-categories" id="selected-categories" aria-live="polite">目前沒有選取單字集</p>
+        <div class="modes" aria-label="單字範圍"><button class="mode-btn active" data-mode="all" type="button">📚 全部單字</button><button class="mode-btn" data-mode="marked" type="button">⭐ 已標記單字</button></div>
         <div id="quiz-section">
             <div class="score-board"><span id="progress">進度：0 / 0</span><span id="score">即時正確率：0%</span></div>
             <div class="question-box" id="question-word">單字載入中...</div>
-            <div style="margin-bottom: 15px; text-align: center;"><button class="btn-audio" id="audio-btn" type="button">🔊 聽發音</button></div>
+            <div class="question-actions"><button class="btn-audio" id="audio-btn" type="button">🔊 聽發音</button><button class="star-btn" id="star-btn" type="button" title="標記單字" aria-label="標記單字" disabled>☆</button></div>
             <div class="options-group" id="options-container"></div>
             <div id="result-message" class="result" aria-live="polite"></div>
         </div>
@@ -86,6 +94,7 @@
     let wordList = [];
     let allPoolWords = [];
     let currentIndex = 0;
+    let currentMode = 'all';
     let correctCount = 0;
     let attemptedCount = 0;
     let isLocking = false;
@@ -97,10 +106,7 @@
     window.addEventListener('load', initialize);
 
     async function initialize() {
-        if (typeof window.supabase === 'undefined') {
-            alert('⚠️ 系統連線失敗！');
-            return;
-        }
+        if (typeof window.supabase === 'undefined') { alert('⚠️ 系統連線失敗！'); return; }
         supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
         const { data: { session }, error } = await supabaseClient.auth.getSession();
         if (error) { showStatus(`登入狀態載入失敗：${error.message}`); return; }
@@ -123,7 +129,13 @@
         });
         document.addEventListener('click', event => { if (!$('category-wrap').contains(event.target)) setCategoryMenuOpen(false); });
         document.addEventListener('keydown', event => { if (event.key === 'Escape') setCategoryMenuOpen(false); });
+        document.querySelectorAll('.mode-btn').forEach(button => button.addEventListener('click', () => {
+            currentMode = button.dataset.mode;
+            document.querySelectorAll('.mode-btn').forEach(item => item.classList.toggle('active', item === button));
+            loadWordsFromSupabase();
+        }));
         $('audio-btn').addEventListener('click', speakCurrentWord);
+        $('star-btn').addEventListener('click', toggleStar);
     }
 
     async function fetchAllPoolWords() {
@@ -143,7 +155,6 @@
             showEmpty('請先新增單字分類。');
             return;
         }
-
         let savedCategories = null;
         try {
             const saved = localStorage.getItem(`${CATEGORY_STORAGE_KEY}:${currentUser.id}`);
@@ -200,14 +211,24 @@
         const selectedCategories = getSelectedCategories();
         if (!selectedCategories.length) { showEmpty('請至少選擇一個單字分類。'); return; }
         $('question-word').textContent = '連線載入中...';
+        $('star-btn').disabled = true;
         const { data, error } = await supabaseClient.from('words').select('*').in('category_code', selectedCategories);
         if (error || !data || data.length === 0) {
             showEmpty(error ? `載入單字失敗：${error.message}` : '所選分類暫無單字。');
             return;
         }
-        wordList = data.sort(() => Math.random() - 0.5);
+        const { data: stats, error: statsError } = await supabaseClient.from('user_word_stats').select('word_id, is_starred').eq('user_id', currentUser.id);
+        if (statsError) { showEmpty(`載入標記狀態失敗：${statsError.message}`); return; }
+        const starMap = new Map((stats || []).map(item => [String(item.word_id), item.is_starred === true]));
+        const categoryWords = data.map(item => ({ ...item, is_starred: starMap.get(String(item.id)) || false }));
+        wordList = currentMode === 'marked' ? categoryWords.filter(item => item.is_starred) : categoryWords;
+        wordList.sort(() => Math.random() - 0.5);
         wrongWordsInQuiz = [];
         quizStartTime = new Date();
+        if (!wordList.length) {
+            showEmpty(currentMode === 'marked' ? '所選分類目前沒有標記的單字。' : '所選分類暫無單字。');
+            return;
+        }
         initQuiz();
     }
 
@@ -229,6 +250,11 @@
         $('progress').textContent = `進度：${currentIndex + 1} / ${wordList.length}`;
         const currentWord = wordList[currentIndex];
         $('question-word').textContent = currentWord.en || '';
+        $('star-btn').textContent = currentWord.is_starred ? '★' : '☆';
+        $('star-btn').classList.toggle('active', currentWord.is_starred);
+        $('star-btn').setAttribute('aria-label', currentWord.is_starred ? '取消標記' : '標記單字');
+        $('star-btn').title = currentWord.is_starred ? '取消標記' : '標記單字';
+        $('star-btn').disabled = false;
         speak(currentWord.en);
 
         const options = [currentWord.ch];
@@ -244,6 +270,36 @@
             button.addEventListener('click', () => handleChoiceClick(button, optionText, currentWord.ch));
             container.appendChild(button);
         });
+    }
+
+    async function toggleStar() {
+        const item = wordList[currentIndex];
+        if (!item) return;
+        const previousState = item.is_starred;
+        const nextState = !previousState;
+        item.is_starred = nextState;
+        $('star-btn').textContent = nextState ? '★' : '☆';
+        $('star-btn').classList.toggle('active', nextState);
+        $('star-btn').setAttribute('aria-label', nextState ? '取消標記' : '標記單字');
+        $('star-btn').title = nextState ? '取消標記' : '標記單字';
+        $('star-btn').disabled = true;
+        const { error } = await supabaseClient.from('user_word_stats').upsert({
+            user_id: currentUser.id,
+            word_id: item.id,
+            is_starred: nextState,
+            last_attempt_at: new Date().toISOString()
+        }, { onConflict: 'user_id,word_id' });
+        if (error) {
+            item.is_starred = previousState;
+            $('star-btn').textContent = previousState ? '★' : '☆';
+            $('star-btn').classList.toggle('active', previousState);
+            $('star-btn').setAttribute('aria-label', previousState ? '取消標記' : '標記單字');
+            $('star-btn').title = previousState ? '取消標記' : '標記單字';
+            showStatus(`更新標記失敗：${error.message}`);
+        } else {
+            showStatus(nextState ? '⭐ 已加入標記單字。' : '已取消單字標記。');
+        }
+        $('star-btn').disabled = false;
     }
 
     function handleChoiceClick(clickedBtn, selectedText, correctText) {
@@ -312,6 +368,9 @@
         $('options-container').innerHTML = '';
         $('progress').textContent = '進度：0 / 0';
         $('score').textContent = '即時正確率：0%';
+        $('star-btn').textContent = '☆';
+        $('star-btn').classList.remove('active');
+        $('star-btn').disabled = true;
         $('result-message').textContent = message;
         $('result-message').className = 'result';
     }
