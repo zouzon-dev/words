@@ -7,25 +7,9 @@
   <title>英文單字卡｜多分類練習</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
-    :root {
-      color-scheme: light;
-      --ink: #202b45;
-      --muted: #78839a;
-      --line: #e8eaf1;
-      --purple: #6b5ce7;
-      --purple-dark: #5546d3;
-      --mint: #e9f8f2;
-      --surface: #fff;
-    }
+    :root { color-scheme: light; --ink: #202b45; --muted: #78839a; --line: #e8eaf1; --purple: #6b5ce7; --purple-dark: #5546d3; --mint: #e9f8f2; --surface: #fff; }
     * { box-sizing: border-box; }
-    body {
-      margin: 0; min-height: 100vh; padding: 24px;
-      display: grid; place-items: center;
-      color: var(--ink);
-      background: radial-gradient(ellipse at 12% 10%, #e8e7ff 0, transparent 34%),
-                  radial-gradient(ellipse at 90% 90%, #dff6ec 0, transparent 32%), #f6f7fb;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
-    }
+    body { margin: 0; min-height: 100vh; padding: 24px; display: grid; place-items: center; color: var(--ink); background: radial-gradient(ellipse at 12% 10%, #e8e7ff 0, transparent 34%), radial-gradient(ellipse at 90% 90%, #dff6ec 0, transparent 32%), #f6f7fb; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; }
     button { font: inherit; }
     .app { width: min(100%, 590px); }
     .panel { padding: clamp(20px, 5vw, 36px); background: var(--surface); border: 1px solid #ffffffb8; border-radius: 26px; box-shadow: 0 24px 70px #28325318; }
@@ -37,26 +21,27 @@
     .user-email { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .logout { border: 0; border-radius: 8px; padding: 7px 10px; color: #b94a56; background: #fff0f1; font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap; }
     .label { display: block; margin-bottom: 8px; font-size: 13px; font-weight: 800; }
-    .category-wrap { position: relative; margin-bottom: 16px; }
+    .category-wrap { position: relative; margin-bottom: 8px; }
     .category-trigger { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 13px 15px; color: var(--ink); background: white; border: 1px solid #dfe2eb; border-radius: 12px; text-align: left; cursor: pointer; }
     .category-trigger:disabled { opacity: .6; cursor: wait; }
     .trigger-copy { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .chevron { margin-left: 12px; color: var(--muted); transition: transform .18s; }
     .category-wrap.open .chevron { transform: rotate(180deg); }
-    .category-menu { position: absolute; z-index: 5; top: calc(100% + 7px); left: 0; right: 0; display: none; max-height: 290px; overflow: auto; padding: 8px; background: #fff; border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 14px 35px #202b4520; }
+    .category-menu { position: absolute; z-index: 5; top: calc(100% + 7px); left: 0; right: 0; display: none; max-height: 290px; overflow: auto; padding: 8px; background: #fff; border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 12px 30px #28325320; }
     .category-wrap.open .category-menu { display: block; }
     .menu-actions { display: flex; justify-content: space-between; padding: 4px 8px 8px; border-bottom: 1px solid #f0f1f5; }
     .text-button { padding: 4px 0; color: var(--purple); border: 0; background: none; font-size: 12px; font-weight: 700; cursor: pointer; }
     .category-option { display: flex; align-items: center; gap: 10px; padding: 10px 8px; border-radius: 9px; font-size: 14px; cursor: pointer; }
     .category-option:hover { background: #f7f6ff; }
     .category-option input { width: 17px; height: 17px; margin: 0; accent-color: var(--purple); }
+    .selected-categories { min-height: 20px; margin: 0 0 16px; color: #657189; font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; }
     .modes { display: flex; gap: 8px; padding: 4px; margin-bottom: 18px; border-radius: 12px; background: #f3f4f8; }
     .mode-btn { flex: 1; padding: 10px 8px; color: #6c7488; border: 0; border-radius: 9px; background: transparent; font-size: 14px; font-weight: 750; cursor: pointer; transition: .15s ease; }
     .mode-btn.active { color: var(--purple-dark); background: white; box-shadow: 0 2px 8px #27304d12; }
     .progress-row { display: flex; align-items: center; justify-content: space-between; margin: 0 2px 10px; color: var(--muted); font-size: 13px; }
     .progress-track { height: 5px; flex: 1; margin-left: 12px; overflow: hidden; border-radius: 99px; background: #eeeef4; }
     .progress-fill { width: 0; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #8274f4, #5bc4a0); transition: width .25s ease; }
-    .card { position: relative; min-height: 265px; padding: 36px 20px 26px; display: flex; flex-direction: column; justify-content: center; align-items: center; border: 1px solid #ececf4; border-radius: 20px; background: linear-gradient(155deg, #fff, #fcfbff); text-align: center; touch-action: pan-y; }
+    .card { position: relative; min-height: 265px; padding: 36px 20px 26px; display: flex; flex-direction: column; justify-content: center; align-items: center; border: 1px solid #ececf4; border-radius: 20px; background: linear-gradient(145deg, #fff, #fcfcff); text-align: center; }
     .card-kicker { position: absolute; top: 17px; left: 18px; color: #a0a5b4; font-size: 11px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
     .word { overflow-wrap: anywhere; font-size: clamp(38px, 10vw, 58px); font-weight: 850; letter-spacing: -.035em; }
     .translation { margin-top: 12px; color: #5b6680; font-size: 24px; }
@@ -78,47 +63,29 @@
 <body>
   <main class="app">
     <section class="panel">
-      <header class="heading">
-        <div class="brand-icon" aria-hidden="true">🗂️</div>
-        <div><h1>英文單字卡</h1><p class="subtitle">挑選分類，開始你的練習</p></div>
-      </header>
+      <header class="heading"><div class="brand-icon" aria-hidden="true">🗂️</div><div><h1>英文單字卡</h1><p class="subtitle">挑選分類，開始你的練習</p></div></header>
       <div class="user-bar"><span class="user-email">👤 學生：<span id="user-email">載入中...</span></span><button class="logout" id="logout-btn">登出</button></div>
-
       <label class="label" id="category-label">選擇單字分類（可複選）</label>
       <div class="category-wrap" id="category-wrap">
-        <button class="category-trigger" id="category-trigger" type="button" aria-haspopup="true" aria-expanded="false" aria-labelledby="category-label category-summary" disabled>
-          <span class="trigger-copy" id="category-summary">正在載入分類...</span><span class="chevron" aria-hidden="true">⌄</span>
-        </button>
+        <button class="category-trigger" id="category-trigger" type="button" aria-haspopup="true" aria-expanded="false" aria-labelledby="category-label category-summary" disabled><span class="trigger-copy" id="category-summary">正在載入分類...</span><span class="chevron" aria-hidden="true">⌄</span></button>
         <div class="category-menu" id="category-menu" role="group" aria-label="單字分類">
           <div class="menu-actions"><button class="text-button" id="select-all-btn" type="button">全選</button><button class="text-button" id="clear-selection-btn" type="button">清除選取</button></div>
           <div id="category-options"></div>
         </div>
       </div>
-      <div class="modes" aria-label="單字範圍">
-        <button class="mode-btn active" data-mode="all" type="button">📚 全部單字</button>
-        <button class="mode-btn" data-mode="marked" type="button">⭐ 標記單字</button>
-      </div>
-
+      <p class="selected-categories" id="selected-categories" aria-live="polite">目前沒有選取單字集</p>
+      <div class="modes" aria-label="單字範圍"><button class="mode-btn active" data-mode="all" type="button">📚 全部單字</button><button class="mode-btn" data-mode="marked" type="button">⭐ 標記單字</button></div>
       <div class="progress-row"><span id="progress">進度：0 / 0</span><div class="progress-track" aria-hidden="true"><div class="progress-fill" id="progress-fill"></div></div></div>
-      <article class="card" id="word-card" aria-live="polite">
-        <span class="card-kicker">WORD CARD</span>
-        <div class="word" id="word">載入中...</div>
-        <div class="translation" id="translation"></div>
-        <div class="hint" id="hint"></div>
-      </article>
-      <div class="actions">
-        <button class="audio-btn" id="speak-btn" type="button" disabled>🔊 英文發音</button>
-        <button class="star-btn" id="star-btn" type="button" title="標記單字" aria-label="標記單字" disabled>☆</button>
-      </div>
+      <article class="card" id="word-card" aria-live="polite"><span class="card-kicker">WORD CARD</span><div class="word" id="word">載入中...</div><div class="translation" id="translation"></div><div class="hint" id="hint"></div></article>
+      <div class="actions"><button class="audio-btn" id="speak-btn" type="button" disabled>🔊 英文發音</button><button class="star-btn" id="star-btn" type="button" title="標記單字" aria-label="標記單字" disabled>☆</button></div>
       <div class="navigation"><button id="previous-btn" type="button" disabled>← 上一張</button><button id="next-btn" type="button" disabled>下一張 →</button></div>
-      <p class="status" id="status" role="status"></p>
-      <p class="tip">提示：可使用左右方向鍵，或在卡片上左右滑動切換單字。</p>
+      <p class="status" id="status" role="status"></p><p class="tip">提示：可使用左右方向鍵，或在卡片上左右滑動切換單字。</p>
     </section>
   </main>
-
   <script>
     const SUPABASE_URL = 'https://phwecknpfeewbtwwmhik.supabase.co';
     const SUPABASE_ANON_KEY = 'sb_publishable_Q5qLW7iV1QdlJRTcJLRaig_B4sMfP-P';
+    const CATEGORY_STORAGE_KEY = 'words-selected-categories';
     const client = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
     let currentUser = null;
     let wordList = [];
@@ -144,22 +111,14 @@
     }
 
     function bindEvents() {
-      $('logout-btn').addEventListener('click', async () => {
-        await client.auth.signOut();
-        location.href = 'login.html';
-      });
+      $('logout-btn').addEventListener('click', async () => { await client.auth.signOut(); location.href = 'login.html'; });
       $('category-trigger').addEventListener('click', toggleCategoryMenu);
       $('select-all-btn').addEventListener('click', () => setAllCategories(true));
       $('clear-selection-btn').addEventListener('click', () => setAllCategories(false));
       $('category-options').addEventListener('change', event => {
-        if (event.target.matches('input[type="checkbox"]')) {
-          updateCategorySummary();
-          loadWords();
-        }
+        if (event.target.matches('input[type="checkbox"]')) { updateCategorySummary(); loadWords(); }
       });
-      document.addEventListener('click', event => {
-        if (!$('category-wrap').contains(event.target)) setCategoryMenuOpen(false);
-      });
+      document.addEventListener('click', event => { if (!$('category-wrap').contains(event.target)) setCategoryMenuOpen(false); });
       document.addEventListener('keydown', event => {
         if (event.key === 'Escape') setCategoryMenuOpen(false);
         if (event.key === 'ArrowLeft') changeCard(-1);
@@ -191,16 +150,22 @@
       options.innerHTML = '';
       if (!data?.length) {
         $('category-summary').textContent = '目前沒有單字分類';
+        $('selected-categories').textContent = '目前沒有可選的單字集';
         showEmpty('請先至後台新增單字分類。');
         return;
       }
+      let savedCategories = null;
+      try {
+        const saved = localStorage.getItem(`${CATEGORY_STORAGE_KEY}:${currentUser.id}`);
+        if (saved !== null) savedCategories = JSON.parse(saved);
+      } catch (error) { console.warn('無法讀取已儲存的單字分類選取狀態。', error); }
       data.forEach((category, index) => {
         const label = document.createElement('label');
         label.className = 'category-option';
         const checkbox = document.createElement('input');
         checkbox.type = 'checkbox';
         checkbox.value = category.code;
-        checkbox.checked = index === 0;
+        checkbox.checked = Array.isArray(savedCategories) ? savedCategories.includes(category.code) : index === 0;
         const text = document.createElement('span');
         text.textContent = `${category.name} (${category.code})`;
         label.append(checkbox, text);
@@ -219,6 +184,13 @@
       const selected = getSelectedCategories();
       const total = $('category-options').querySelectorAll('input[type="checkbox"]').length;
       $('category-summary').textContent = selected.length === 0 ? '請至少選擇一個分類' : selected.length === total ? `已選擇全部分類（${total}）` : `已選擇 ${selected.length} 個分類`;
+      const selectedNames = [...$('category-options').querySelectorAll('input[type="checkbox"]:checked')]
+        .map(input => input.nextElementSibling?.textContent || input.value);
+      $('selected-categories').textContent = selectedNames.length ? `目前選取的單字集：${selectedNames.join('、')}` : '目前沒有選取單字集';
+      if (currentUser) {
+        try { localStorage.setItem(`${CATEGORY_STORAGE_KEY}:${currentUser.id}`, JSON.stringify(selected)); }
+        catch (error) { console.warn('無法儲存單字分類選取狀態。', error); }
+      }
     }
 
     function setAllCategories(checked) {
@@ -227,10 +199,7 @@
       loadWords();
     }
 
-    function toggleCategoryMenu() {
-      setCategoryMenuOpen(!$('category-wrap').classList.contains('open'));
-    }
-
+    function toggleCategoryMenu() { setCategoryMenuOpen(!$('category-wrap').classList.contains('open')); }
     function setCategoryMenuOpen(open) {
       $('category-wrap').classList.toggle('open', open);
       $('category-trigger').setAttribute('aria-expanded', String(open));
@@ -238,27 +207,18 @@
 
     async function loadWords() {
       const categories = getSelectedCategories();
-      if (!categories.length) {
-        showEmpty('請至少選擇一個單字分類。');
-        return;
-      }
+      if (!categories.length) { showEmpty('請至少選擇一個單字分類。'); return; }
       showStatus('正在載入單字...');
       setControlsDisabled(true);
-      let query = client.from('words').select('*').in('category_code', categories);
-      const { data: words, error } = await query;
+      const { data: words, error } = await client.from('words').select('*').in('category_code', categories);
       if (error) { showEmpty(`載入單字失敗：${error.message}`); return; }
-
-      const { data: stats, error: statsError } = await client.from('user_word_stats')
-        .select('word_id, is_starred').eq('user_id', currentUser.id);
+      const { data: stats, error: statsError } = await client.from('user_word_stats').select('word_id, is_starred').eq('user_id', currentUser.id);
       if (statsError) { showEmpty(`載入標記狀態失敗：${statsError.message}`); return; }
       const starMap = new Map((stats || []).map(item => [String(item.word_id), item.is_starred === true]));
       wordList = (words || []).map(item => ({ ...item, is_starred: starMap.get(String(item.id)) || false }));
       if (currentMode === 'marked') wordList = wordList.filter(item => item.is_starred);
       currentIndex = 0;
-      if (!wordList.length) {
-        showEmpty(currentMode === 'marked' ? '所選分類目前沒有標記的單字。' : '所選分類目前沒有單字。');
-        return;
-      }
+      if (!wordList.length) { showEmpty(currentMode === 'marked' ? '所選分類目前沒有標記的單字。' : '所選分類目前沒有單字。'); return; }
       showCard(true);
     }
 
@@ -289,10 +249,7 @@
 
     function speakCurrentWord() {
       const item = wordList[currentIndex];
-      if (!item || !('speechSynthesis' in window)) {
-        showStatus('此瀏覽器不支援語音發音。');
-        return;
-      }
+      if (!item || !('speechSynthesis' in window)) { showStatus('此瀏覽器不支援語音發音。'); return; }
       window.speechSynthesis.cancel();
       const utterance = new SpeechSynthesisUtterance(item.en);
       utterance.lang = 'en-US';
@@ -308,12 +265,7 @@
       $('star-btn').textContent = item.is_starred ? '★' : '☆';
       $('star-btn').classList.toggle('active', item.is_starred);
       $('star-btn').disabled = true;
-      const { error } = await client.from('user_word_stats').upsert({
-        user_id: currentUser.id,
-        word_id: item.id,
-        is_starred: item.is_starred,
-        last_attempt_at: new Date().toISOString()
-      }, { onConflict: 'user_id,word_id' });
+      const { error } = await client.from('user_word_stats').upsert({ user_id: currentUser.id, word_id: item.id, is_starred: item.is_starred, last_attempt_at: new Date().toISOString() }, { onConflict: 'user_id,word_id' });
       if (error) {
         item.is_starred = previousState;
         $('star-btn').textContent = previousState ? '★' : '☆';
